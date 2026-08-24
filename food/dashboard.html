@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="th" ng-app="SushiOrderApp">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kitchen & Order Dashboard - Sushi Mori Bar</title>
+  
+  <!-- Font & Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Custom Styles -->
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+</head>
+<body class="dashboard-body" ng-controller="DashboardController">
+
+  <!-- Mock Mode Alert -->
+  <div class="mode-banner" ng-if="isMockMode">
+    <i class="fas fa-info-circle"></i>
+    <span>Dashboard กำลังทำงานใน <strong>Demo / Offline Mode</strong> (จำลองข้อมูลในเบราว์เซอร์)</span>
+    <a ng-click="openSettings()">[เชื่อมต่อ Google Sheets]</a>
+  </div>
+
+  <!-- Dashboard Top Navigation -->
+  <header class="dash-navbar">
+    <div class="dash-brand">
+      <img src="images/sushi-logo.avif" alt="Logo" class="brand-logo" style="width:38px; height:38px;" onerror="this.src='images/susshi.avif'">
+      <div>
+        <h2 style="font-size: 1.1rem; font-weight: 800; margin: 0; line-height: 1.2;">Sushi Mori Kitchen</h2>
+        <span style="font-size: 0.75rem; color: var(--text-muted);">ระบบจัดการออเดอร์และครัว</span>
+      </div>
+    </div>
+
+    <!-- View Switcher Tabs -->
+    <div class="dash-nav-tabs">
+      <button class="dash-tab-btn" ng-class="{'active': currentView === 'orders'}" ng-click="setView('orders')">
+        <i class="fas fa-th"></i> กระดานออเดอร์
+      </button>
+      <button class="dash-tab-btn" ng-class="{'active': currentView === 'stock'}" ng-click="setView('stock')">
+        <i class="fas fa-boxes-stacked"></i> จัดการสต็อก (เปิด/ปิด)
+      </button>
+    </div>
+
+    <!-- Dashboard Controls & Actions -->
+    <div class="dash-controls">
+      <!-- Auto Refresh Indicator -->
+      <div class="refresh-indicator" ng-class="{'active': autoRefresh}" ng-click="toggleAutoRefresh()" style="cursor: pointer;" title="คลิกเพื่อเปิด/ปิด Auto-refresh">
+        <span class="pulse-dot"></span>
+        <span>{{ autoRefresh ? 'Auto (' + countdown + 's)' : 'Paused' }}</span>
+      </div>
+
+      <!-- Manual Refresh Button -->
+      <button class="btn-icon" ng-click="loadOrders(false)" title="รีเฟรชข้อมูลเดี๋ยวนี้">
+        <i class="fas fa-sync" ng-class="{'fa-spin': isRefreshing}"></i>
+      </button>
+
+      <!-- Sound Toggle Button -->
+      <button class="btn-icon" ng-click="toggleSound()" title="เปิด/ปิดเสียงแจ้งเตือนออเดอร์ใหม่">
+        <i class="fas" ng-class="soundEnabled ? 'fa-volume-high' : 'fa-volume-xmark'" ng-style="{'color': soundEnabled ? '#34d399' : '#94a3b8'}"></i>
+      </button>
+
+      <!-- Settings Button -->
+      <button class="btn-icon" ng-click="openSettings()" title="ตั้งค่าเชื่อมต่อ Google Sheets">
+        <i class="fas fa-cog"></i>
+      </button>
+
+      <!-- Customer View Link -->
+      <a href="index.html" class="btn-icon" target="_blank" title="เปิดหน้าสั่งอาหารลูกค้า (New Tab)">
+        <i class="fas fa-external-link-alt"></i>
+      </a>
+    </div>
+  </header>
+
+  <!-- Metrics / Stats Strip -->
+  <section class="stats-strip">
+    <div class="stat-card">
+      <div class="stat-icon-wrap stat-icon-amber">
+        <i class="fas fa-bell"></i>
+      </div>
+      <div class="stat-info">
+        <div class="stat-label">รอดำเนินการ (Pending)</div>
+        <div class="stat-val">{{pendingOrders.length}}</div>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-icon-wrap stat-icon-blue">
+        <i class="fas fa-fire"></i>
+      </div>
+      <div class="stat-info">
+        <div class="stat-label">กำลังปรุงในครัว (Cooking)</div>
+        <div class="stat-val">{{cookingOrders.length}}</div>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-icon-wrap stat-icon-green">
+        <i class="fas fa-check-circle"></i>
+      </div>
+      <div class="stat-info">
+        <div class="stat-label">พร้อมเสิร์ฟ (Ready)</div>
+        <div class="stat-val">{{readyOrders.length}}</div>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-icon-wrap stat-icon-rose">
+        <i class="fas fa-coins"></i>
+      </div>
+      <div class="stat-info">
+        <div class="stat-label">ยอดขายรวมวันนี้</div>
+        <div class="stat-val">{{getTotalRevenue() | thaiBaht}}</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 1: KANBAN ORDER BOARD -->
+  <main class="kanban-board-container" ng-if="currentView === 'orders'">
+    <div class="kanban-grid">
+
+      <!-- Column 1: New / Pending Orders -->
+      <div class="kanban-column">
+        <div class="kanban-header">
+          <div class="column-title" style="color: #f59e0b;">
+            <i class="fas fa-clock"></i> <span>1. ออเดอร์ใหม่ (Pending)</span>
+          </div>
+          <span class="column-count">{{pendingOrders.length}}</span>
+        </div>
+
+        <div class="kanban-list">
+          <div class="order-card is-new-pending" ng-repeat="order in pendingOrders" ng-click="viewOrderDetail(order)">
+            <div class="order-card-header">
+              <span class="table-tag">{{order.table_no}}</span>
+              <span class="order-time-text"><i class="far fa-clock"></i> {{order.created_at}}</span>
+            </div>
+            
+            <div class="order-id-label">{{order.order_id}} • {{order.customer_name}}</div>
+
+            <!-- Items summary -->
+            <div class="order-items-snippet">
+              <div class="item-line" ng-repeat="it in order.items">
+                <div>
+                  <span class="item-qty-badge">{{it.quantity}}x</span>
+                  <span>{{it.name_th || it.name}}</span>
+                  <span class="item-spec-note" ng-if="it.special_note">*{{it.special_note}}</span>
+                </div>
+                <span>{{it.price * it.quantity | thaiBaht}}</span>
+              </div>
+            </div>
+
+            <!-- Notes -->
+            <div class="order-note-alert" ng-if="order.notes">
+              <i class="fas fa-exclamation-circle"></i> {{order.notes}}
+            </div>
+
+            <!-- Footer & Actions -->
+            <div class="order-card-footer">
+              <div class="order-total-price">{{order.total_amount | thaiBaht}}</div>
+              <div class="card-actions-row">
+                <button class="btn-status-action btn-print" ng-click="printOrder(order, $event)" title="พิมพ์ใบสั่งอาหาร">
+                  <i class="fas fa-print"></i>
+                </button>
+                <button class="btn-status-action btn-cancel" ng-click="cancelOrder(order, $event)" title="ยกเลิก">
+                  <i class="fas fa-times"></i>
+                </button>
+                <button class="btn-status-action btn-cooking" ng-click="startCooking(order, $event)">
+                  <i class="fas fa-fire"></i> เริ่มทำ
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div ng-if="pendingOrders.length === 0" style="text-align:center; padding: 40px 10px; color: var(--text-muted); font-size: 0.85rem;">
+            <i class="fas fa-check" style="font-size: 1.8rem; margin-bottom: 8px; opacity: 0.4;"></i>
+            <p>ไม่มีออเดอร์ค้างรับ</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Column 2: Cooking in Kitchen -->
+      <div class="kanban-column">
+        <div class="kanban-header">
+          <div class="column-title" style="color: #38bdf8;">
+            <i class="fas fa-fire-burner"></i> <span>2. กำลังปรุง (Cooking)</span>
+          </div>
+          <span class="column-count">{{cookingOrders.length}}</span>
+        </div>
+
+        <div class="kanban-list">
+          <div class="order-card" ng-repeat="order in cookingOrders" ng-click="viewOrderDetail(order)">
+            <div class="order-card-header">
+              <span class="table-tag" style="color: #38bdf8;">{{order.table_no}}</span>
+              <span class="order-time-text">{{order.created_at}}</span>
+            </div>
+            
+            <div class="order-id-label">{{order.order_id}} • {{order.customer_name}}</div>
+
+            <div class="order-items-snippet">
+              <div class="item-line" ng-repeat="it in order.items">
+                <div>
+                  <span class="item-qty-badge">{{it.quantity}}x</span>
+                  <span>{{it.name_th || it.name}}</span>
+                  <span class="item-spec-note" ng-if="it.special_note">*{{it.special_note}}</span>
+                </div>
+                <span>{{it.price * it.quantity | thaiBaht}}</span>
+              </div>
+            </div>
+
+            <div class="order-note-alert" ng-if="order.notes">
+              <i class="fas fa-exclamation-circle"></i> {{order.notes}}
+            </div>
+
+            <div class="order-card-footer">
+              <div class="order-total-price">{{order.total_amount | thaiBaht}}</div>
+              <div class="card-actions-row">
+                <button class="btn-status-action btn-print" ng-click="printOrder(order, $event)">
+                  <i class="fas fa-print"></i>
+                </button>
+                <button class="btn-status-action btn-ready" ng-click="markReady(order, $event)">
+                  <i class="fas fa-bell"></i> เสร็จแล้ว
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div ng-if="cookingOrders.length === 0" style="text-align:center; padding: 40px 10px; color: var(--text-muted); font-size: 0.85rem;">
+            <p>ไม่มีรายการกำลังปรุง</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Column 3: Ready to Serve -->
+      <div class="kanban-column">
+        <div class="kanban-header">
+          <div class="column-title" style="color: #34d399;">
+            <i class="fas fa-bell-concierge"></i> <span>3. พร้อมเสิร์ฟ (Ready)</span>
+          </div>
+          <span class="column-count">{{readyOrders.length}}</span>
+        </div>
+
+        <div class="kanban-list">
+          <div class="order-card" ng-repeat="order in readyOrders" ng-click="viewOrderDetail(order)">
+            <div class="order-card-header">
+              <span class="table-tag" style="color: #34d399;">{{order.table_no}}</span>
+              <span class="order-time-text">{{order.created_at}}</span>
+            </div>
+            
+            <div class="order-id-label">{{order.order_id}} • {{order.customer_name}}</div>
+
+            <div class="order-items-snippet">
+              <div class="item-line" ng-repeat="it in order.items">
+                <div>
+                  <span class="item-qty-badge">{{it.quantity}}x</span>
+                  <span>{{it.name_th || it.name}}</span>
+                </div>
+                <span>{{it.price * it.quantity | thaiBaht}}</span>
+              </div>
+            </div>
+
+            <div class="order-card-footer">
+              <div class="order-total-price">{{order.total_amount | thaiBaht}}</div>
+              <div class="card-actions-row">
+                <button class="btn-status-action btn-complete" ng-click="markCompleted(order, $event)">
+                  <i class="fas fa-check"></i> เสิร์ฟแล้ว
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div ng-if="readyOrders.length === 0" style="text-align:center; padding: 40px 10px; color: var(--text-muted); font-size: 0.85rem;">
+            <p>ไม่มีรายการรอเสิร์ฟ</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Column 4: Completed / Served -->
+      <div class="kanban-column">
+        <div class="kanban-header">
+          <div class="column-title" style="color: #94a3b8;">
+            <i class="fas fa-circle-check"></i> <span>4. เสร็จสิ้น (Completed)</span>
+          </div>
+          <span class="column-count">{{completedOrders.length}}</span>
+        </div>
+
+        <div class="kanban-list">
+          <div class="order-card" style="opacity: 0.8;" ng-repeat="order in completedOrders | limitTo:15" ng-click="viewOrderDetail(order)">
+            <div class="order-card-header">
+              <span class="table-tag" style="color: #94a3b8;">{{order.table_no}}</span>
+              <span class="order-time-text">{{order.created_at}}</span>
+            </div>
+            <div class="order-id-label">{{order.order_id}}</div>
+            <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-top: 6px;">
+              <span>{{order.items.length}} รายการ</span>
+              <span style="font-weight: 700;">{{order.total_amount | thaiBaht}}</span>
+            </div>
+          </div>
+
+          <div ng-if="completedOrders.length === 0" style="text-align:center; padding: 40px 10px; color: var(--text-muted); font-size: 0.85rem;">
+            <p>ยังไม่มีออเดอร์ที่เสร็จสิ้น</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- VIEW 2: STOCK MANAGEMENT -->
+  <main class="kanban-board-container" ng-if="currentView === 'stock'">
+    <div class="stock-table-card">
+      <div style="padding: 16px 20px; border-bottom: 1px solid #1f2937; display: flex; justify-content: space-between; align-items: center;">
+        <h3 style="margin: 0; font-size: 1.1rem;"><i class="fas fa-boxes-stacked" style="color:var(--accent); margin-right: 8px;"></i> จัดการสต็อกสินค้า (เปิด / ปิด การขาย)</h3>
+        <button class="tab-btn" ng-click="loadStock()"><i class="fas fa-sync"></i> โหลดสต็อกใหม่</button>
+      </div>
+
+      <table class="stock-table">
+        <thead>
+          <tr>
+            <th>รูปภาพ</th>
+            <th>รหัส & ชื่อเมนู</th>
+            <th>หมวดหมู่</th>
+            <th>ราคา</th>
+            <th style="text-align: center;">สถานะพร้อมขาย</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr ng-repeat="item in stockList">
+            <td style="width: 70px;">
+              <img ng-src="{{item.image_url}}" class="stock-img-thumb" onerror="this.src='https://via.placeholder.com/50'">
+            </td>
+            <td>
+              <div style="font-weight: 700; color: #fff;">{{item.name_th || item.name}}</div>
+              <div style="font-size: 0.78rem; color: var(--text-muted);">{{item.menu_id}} • {{item.name}}</div>
+            </td>
+            <td><span class="menu-category-tag" style="position:static;">{{item.category}}</span></td>
+            <td style="font-weight: 700; color: var(--accent);">{{item.price | thaiBaht}}</td>
+            <td style="text-align: center;">
+              <label class="switch">
+                <input type="checkbox" ng-model="item.is_available" ng-change="toggleStock(item)">
+                <span class="slider"></span>
+              </label>
+              <div style="font-size: 0.75rem; margin-top: 4px;" ng-style="{'color': item.is_available ? '#34d399' : '#f87171'}">
+                {{item.is_available ? 'พร้อมขาย' : 'สินค้าหมด'}}
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+
+  <!-- Order Detail Modal -->
+  <div class="modal-overlay" ng-if="selectedOrder" ng-click="closeOrderDetail()">
+    <div class="modal-content" ng-click="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3 class="modal-title">รายละเอียดคำสั่งซื้อ: {{selectedOrder.order_id}}</h3>
+        <button class="modal-close" ng-click="closeOrderDetail()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; font-size: 0.9rem;">
+          <div><strong>โต๊ะ / รูปแบบ:</strong> {{selectedOrder.table_no}}</div>
+          <div><strong>เวลาสั่ง:</strong> {{selectedOrder.created_at}}</div>
+          <div><strong>ชื่อลูกค้า:</strong> {{selectedOrder.customer_name}}</div>
+          <div><strong>สถานะ:</strong> <span style="font-weight: 800; color: var(--accent);">{{selectedOrder.status | statusThai}}</span></div>
+        </div>
+
+        <div style="border-top: 1px solid #334155; padding-top: 12px;">
+          <h4 style="margin-bottom: 10px; font-size: 0.95rem;">รายการอาหาร:</h4>
+          <table style="width: 100%; border-collapse: collapse; font-size: 0.88rem;">
+            <thead>
+              <tr style="border-bottom: 1px solid #334155; color: var(--text-muted);">
+                <th style="text-align: left; padding: 6px 0;">ชื่อเมนู</th>
+                <th style="text-align: center; padding: 6px 0;">จำนวน</th>
+                <th style="text-align: right; padding: 6px 0;">ราคา</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr ng-repeat="item in selectedOrder.items" style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                <td style="padding: 8px 0;">
+                  <div>{{item.name_th || item.name}}</div>
+                  <div style="font-size: 0.75rem; color: #f87171;" ng-if="item.special_note">* {{item.special_note}}</div>
+                </td>
+                <td style="text-align: center; padding: 8px 0;">x{{item.quantity}}</td>
+                <td style="text-align: right; padding: 8px 0; color: var(--accent);">{{item.price * item.quantity | thaiBaht}}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="cart-summary-box">
+          <div class="summary-row total">
+            <span>ยอดรวมสุทธิ:</span>
+            <span>{{selectedOrder.total_amount | thaiBaht}}</span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer" style="display: flex; gap: 10px; justify-content: flex-end;">
+        <button class="tab-btn" ng-click="printOrder(selectedOrder)">
+          <i class="fas fa-print"></i> พิมพ์ใบออเดอร์
+        </button>
+        <button class="btn-primary" style="width: auto; padding: 10px 20px;" ng-click="closeOrderDetail()">
+          ปิด
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-overlay" ng-if="showSettingsModal" ng-click="showSettingsModal = false">
+    <div class="modal-content" ng-click="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3 class="modal-title"><i class="fas fa-cog" style="color:var(--accent); margin-right: 8px;"></i> ตั้งค่าเชื่อมต่อ Google Sheets API</h3>
+        <button class="modal-close" ng-click="showSettingsModal = false">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Google Apps Script Web App URL:</label>
+          <input type="text" ng-model="gasApiUrlInput" placeholder="https://script.google.com/macros/s/.../exec">
+          <small style="color: var(--text-muted); display: block; margin-top: 6px; font-size: 0.78rem;">
+            นำ Web App URL ที่ได้จากการ Deploy ใน Google Apps Script (Who has access: Anyone) มาวางที่นี่ (ต้องลงท้ายด้วย /exec)
+          </small>
+        </div>
+
+        <div style="margin-top: 16px;">
+          <button type="button" class="tab-btn" ng-click="testConnection()" ng-disabled="testingApi" style="width: 100%;">
+            <i class="fas fa-link"></i> {{ testingApi ? 'กำลังทดสอบ...' : 'ทดสอบการเชื่อมต่อ (Test Ping)' }}
+          </button>
+        </div>
+      </div>
+      <div class="modal-footer" style="display: flex; gap: 10px;">
+        <button class="tab-btn" style="flex:1;" ng-click="showSettingsModal = false">ยกเลิก</button>
+        <button class="btn-primary" style="flex:2;" ng-click="saveSettings()">บันทึกการตั้งค่า</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts: AngularJS & Dashboard Controller -->
+  <script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.8.2/angular.min.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/apiService.js"></script>
+  <script src="js/dashboardCtrl.js"></script>
+</body>
+</html>

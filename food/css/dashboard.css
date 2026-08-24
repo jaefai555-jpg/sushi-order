@@ -1,0 +1,427 @@
+/* ==========================================================================
+   Kitchen & Admin Dashboard Stylesheet (Kanban Board & Management)
+   ========================================================================== */
+
+.dashboard-body {
+  padding-bottom: 20px;
+  background-color: #0b1120;
+}
+
+/* --------------------------------------------------------------------------
+   Top Navigation & Metrics Bar
+   -------------------------------------------------------------------------- */
+.dash-navbar {
+  background: #111827;
+  border-bottom: 1px solid #1f2937;
+  padding: 12px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+
+.dash-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dash-nav-tabs {
+  display: flex;
+  gap: 6px;
+  background: #1f2937;
+  padding: 4px;
+  border-radius: var(--radius-full);
+}
+
+.dash-tab-btn {
+  padding: 6px 16px;
+  border-radius: var(--radius-full);
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.dash-tab-btn.active {
+  background: var(--primary);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(225, 29, 72, 0.4);
+}
+
+.dash-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.refresh-indicator {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #1f2937;
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.refresh-indicator.active .pulse-dot {
+  background: #3b82f6;
+  box-shadow: 0 0 8px #3b82f6;
+}
+
+/* --------------------------------------------------------------------------
+   Stats Summary Strip
+   -------------------------------------------------------------------------- */
+.stats-strip {
+  max-width: 1400px;
+  margin: 16px auto;
+  padding: 0 24px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.stat-card {
+  background: #111827;
+  border: 1px solid #1f2937;
+  border-radius: var(--radius-md);
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.stat-icon-wrap {
+  width: 46px;
+  height: 46px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3rem;
+}
+
+.stat-icon-amber { background: rgba(245, 158, 11, 0.15); color: #f59e0b; }
+.stat-icon-blue { background: rgba(59, 130, 246, 0.15); color: #3b82f6; }
+.stat-icon-green { background: rgba(16, 185, 129, 0.15); color: #10b981; }
+.stat-icon-rose { background: rgba(225, 29, 72, 0.15); color: #e11d48; }
+
+.stat-info .stat-label {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.stat-info .stat-val {
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: var(--text-main);
+  line-height: 1.2;
+}
+
+/* --------------------------------------------------------------------------
+   Kanban Board Grid
+   -------------------------------------------------------------------------- */
+.kanban-board-container {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.kanban-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .kanban-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .kanban-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.kanban-column {
+  background: #111827;
+  border: 1px solid #1f2937;
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 190px);
+}
+
+.kanban-header {
+  padding: 14px 16px;
+  border-bottom: 1px solid #1f2937;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #161f30;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+
+.column-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.column-count {
+  background: #1f2937;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+}
+
+.kanban-list {
+  padding: 12px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex-grow: 1;
+}
+
+/* --------------------------------------------------------------------------
+   Order Card (Kitchen Ticket Style)
+   -------------------------------------------------------------------------- */
+.order-card {
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: var(--radius-sm);
+  padding: 14px;
+  box-shadow: var(--shadow-sm);
+  transition: all 0.2s ease;
+  position: relative;
+  cursor: pointer;
+}
+
+.order-card:hover {
+  border-color: #475569;
+  box-shadow: var(--shadow-md);
+}
+
+.order-card.is-new-pending {
+  border-left: 4px solid #f59e0b;
+  animation: ticketAlert 1s ease-in-out infinite alternate;
+}
+
+@keyframes ticketAlert {
+  from { background-color: #1e293b; }
+  to { background-color: #272115; }
+}
+
+.order-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 8px;
+}
+
+.table-tag {
+  background: #0f172a;
+  border: 1px solid #334155;
+  color: var(--accent);
+  font-weight: 800;
+  font-size: 0.85rem;
+  padding: 3px 8px;
+  border-radius: 4px;
+}
+
+.order-time-text {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.order-id-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  margin-bottom: 8px;
+}
+
+.order-items-snippet {
+  border-top: 1px dashed #334155;
+  border-bottom: 1px dashed #334155;
+  padding: 8px 0;
+  margin-bottom: 10px;
+  font-size: 0.84rem;
+}
+
+.item-line {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.item-qty-badge {
+  font-weight: 800;
+  color: #38bdf8;
+  margin-right: 6px;
+}
+
+.item-spec-note {
+  display: block;
+  font-size: 0.75rem;
+  color: #f87171;
+  margin-left: 18px;
+}
+
+.order-note-alert {
+  background: rgba(239, 68, 68, 0.15);
+  border-left: 3px solid #ef4444;
+  color: #fca5a5;
+  font-size: 0.78rem;
+  padding: 4px 8px;
+  border-radius: 2px;
+  margin-bottom: 10px;
+}
+
+.order-card-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.order-total-price {
+  font-weight: 800;
+  color: var(--accent);
+  font-size: 0.95rem;
+}
+
+.card-actions-row {
+  display: flex;
+  gap: 6px;
+}
+
+.btn-status-action {
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  border: none;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.btn-cooking { background: #2563eb; color: #fff; }
+.btn-cooking:hover { background: #1d4ed8; }
+
+.btn-ready { background: #059669; color: #fff; }
+.btn-ready:hover { background: #047857; }
+
+.btn-complete { background: #475569; color: #fff; }
+.btn-complete:hover { background: #334155; }
+
+.btn-cancel { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+.btn-cancel:hover { background: #ef4444; color: #fff; }
+
+.btn-print { background: #1f2937; color: var(--text-muted); }
+.btn-print:hover { color: #fff; background: #374151; }
+
+/* --------------------------------------------------------------------------
+   Stock Manager Table View
+   -------------------------------------------------------------------------- */
+.stock-table-card {
+  background: #111827;
+  border: 1px solid #1f2937;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  max-width: 1000px;
+  margin: 0 auto;
+}
+
+.stock-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.stock-table th {
+  background: #1f2937;
+  padding: 14px 18px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  border-bottom: 1px solid #374151;
+}
+
+.stock-table td {
+  padding: 14px 18px;
+  font-size: 0.9rem;
+  border-bottom: 1px solid #1f2937;
+  vertical-align: middle;
+}
+
+.stock-img-thumb {
+  width: 50px;
+  height: 50px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+
+/* Switch Toggle UI */
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 48px;
+  height: 26px;
+}
+
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.slider {
+  position: absolute;
+  cursor: pointer;
+  inset: 0;
+  background-color: #374151;
+  transition: .25s;
+  border-radius: 34px;
+}
+
+.slider:before {
+  position: absolute;
+  content: "";
+  height: 18px;
+  width: 18px;
+  left: 4px;
+  bottom: 4px;
+  background-color: white;
+  transition: .25s;
+  border-radius: 50%;
+}
+
+input:checked + .slider {
+  background-color: #10b981;
+}
+
+input:checked + .slider:before {
+  transform: translateX(22px);
+}
